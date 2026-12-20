@@ -103,11 +103,33 @@ class PlaybackCoordinator(private val context: Context) {
     private var resumeAfterVoiceFocus = false
     private var voiceFocus = false
     private var interruptedAt = -30000L
+    private val voiceTransport = XiaoAiTransport(context, main)
+
+    private fun handleVoice(command: String): Boolean {
+        if (senderGone || !hasFocus) return false
+        val interrupted = source == SOURCE_DLNA &&
+            SystemClock.elapsedRealtime() - interruptedAt in 0L..12000L
+        return when (command) {
+            "next" -> (playing || interrupted) && skipNext()
+            "previous" -> (playing || interrupted) && skipPrevious()
+            "pause" -> when {
+                playing -> { commandPause(); true }
+                interrupted -> { interruptedAt = -30000L; true }
+                else -> false
+            }
+            "play" -> if (source == SOURCE_AIRPLAY && userPaused && !playing) {
+                commandPlay()
+                true
+            } else false
+            else -> false
+        }
+    }
 
     private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
         Log.i(TAG, "Audio focus change=$change playing=$playing source=$source")
         when (change) {
             AudioManager.AUDIOFOCUS_LOSS -> main.post {
+                voiceTransport.cancel()
                 voiceFocus = false
                 interruptedAt = -30000L
                 resumeAfterVoiceFocus = false
@@ -116,6 +138,8 @@ class PlaybackCoordinator(private val context: Context) {
             }
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT,
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> main.post {
+                if (!voiceFocus && hasFocus && !senderGone &&
+                    (playing || (source == SOURCE_AIRPLAY && userPaused))) voiceTransport.begin()
                 voiceFocus = true
                 if (source == SOURCE_AIRPLAY) {
                     airPlayFocusMute?.invoke(true)
@@ -133,6 +157,7 @@ class PlaybackCoordinator(private val context: Context) {
             AudioManager.AUDIOFOCUS_GAIN -> main.post {
                 voiceFocus = false
                 airPlayFocusMute?.invoke(false)
+                voiceTransport.finish(::handleVoice)
                 if (source == SOURCE_AIRPLAY) Log.i(TAG, "AirPlay local audio focus restored; sender unchanged")
                 val resume = resumeAfterVoiceFocus
                 resumeAfterVoiceFocus = false
@@ -145,13 +170,17 @@ class PlaybackCoordinator(private val context: Context) {
     }
 
     /** Close the now-playing UI after a sender has been gone for this long. */
+    private var senderGone = false
     private val disconnectClose = Runnable {
+        voiceTransport.cancel()
+        senderGone = true
         Log.i(TAG, "Sender disconnected; closing the player UI")
         onCastDisconnected?.invoke()
     }
 
     private fun noteAirPlayActivity() {
         if (source != SOURCE_AIRPLAY) return
+        senderGone = false
         main.removeCallbacks(disconnectClose)
         main.postDelayed(disconnectClose, DISCONNECT_CLOSE_MS)
     }
@@ -325,6 +354,9 @@ class PlaybackCoordinator(private val context: Context) {
     /** A new sender connection must not inherit a local pause from an old session. */
     fun onNewAirPlayClient() {
         main.post {
+            voiceTransport.cancel()
+            if (source == SOURCE_AIRPLAY) onCastStarted?.invoke()
+            senderGone = false
             LiveLines.reset()
             userPaused = false
             noteAirPlayActivity()
@@ -409,6 +441,7 @@ class PlaybackCoordinator(private val context: Context) {
 
     fun onDlnaOpened(media: DlnaMedia) {
         main.post {
+            voiceTransport.cancel()
             if (source == SOURCE_AIRPLAY) {
                 userPaused = true
                 airPlayLocalPause?.invoke(true)
@@ -416,6 +449,8 @@ class PlaybackCoordinator(private val context: Context) {
             }
             cancelDisconnectClose()
             stopTicker()
+            val newSession = source != SOURCE_DLNA || senderGone
+            senderGone = false
             source = SOURCE_DLNA
             title = media.title
             artist = media.artist
@@ -429,7 +464,7 @@ class PlaybackCoordinator(private val context: Context) {
             durationMs = 0
             positionAtMs = SystemClock.elapsedRealtime()
             metadataDirty = true
-            onCastStarted?.invoke()
+            if (newSession) onCastStarted?.invoke()
             fetchCover(media.albumArtUrl)
             publish()
         }
@@ -495,6 +530,8 @@ class PlaybackCoordinator(private val context: Context) {
     private var lastSkipAt = -1000L
     private var lastSkip: DacpClient.Command? = null
     private fun skip(direction: DacpClient.Command): Boolean {
+        // A direct SDK, media key or UI skip always wins over the fallback.
+        voiceTransport.cancel()
         if (source == SOURCE_DLNA) return dlnaSkip?.invoke(direction == DacpClient.Command.NEXT) == true
         if (source != SOURCE_AIRPLAY) return false
         val now = SystemClock.elapsedRealtime()
@@ -560,6 +597,7 @@ class PlaybackCoordinator(private val context: Context) {
     }
 
     fun stopPlayback() {
+        voiceTransport.cancel()
         resumeAfterVoiceFocus = false
         interruptedAt = -30000L
         when (source) {
@@ -582,6 +620,7 @@ class PlaybackCoordinator(private val context: Context) {
     }
 
     fun release() {
+        voiceTransport.cancel()
         stopTicker()
         cancelDisconnectClose()
         main.removeCallbacksAndMessages(null)

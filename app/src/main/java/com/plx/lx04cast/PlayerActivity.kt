@@ -35,7 +35,7 @@ class PlayerActivity : Activity() {
     private var pad = 0
     private var songKey: String? = null
     private var matched = false
-    private var pendingDuration = false
+    private var lookupDuration = -1L
     private var liveRevision = -1L
     private var currentSource: String? = null
     private var retryLookup: Runnable? = null
@@ -58,8 +58,9 @@ class PlayerActivity : Activity() {
     private val timeout = Runnable { if (isVisible && lyrics.visibility != View.VISIBLE) showMessage("暂无歌词") }
     private var menu: ReceiverMenu? = null
     private fun closePanel() {
-        if(menu?.visibility == View.VISIBLE) menu?.visibility = View.GONE else finish()
+        if(menu?.visibility == View.VISIBLE) menu?.visibility = View.GONE else dismissPlayer()
     }
+    private fun dismissPlayer() { dismissed = true; finish() }
     @Deprecated("Android 9 system back key")
     override fun onBackPressed() { closePanel() }
     private val back = EdgeReturn { closePanel() }
@@ -109,7 +110,7 @@ class PlayerActivity : Activity() {
         hint = label(31,false,188).apply { setLineSpacing(11*scale,1f) }
         put(hint,606,437,625,124)
         idleViews = listOf(air,heading,device,hint)
-        symbol("back","返回",2,6,86) { finish() }
+        symbol("back","返回",2,6,86) { dismissPlayer() }
         symbol("more","设置",1184,5,84) {
             val panel = menu ?: ReceiverMenu(this) { render(StateHub.state) }.also {
                 canvas.addView(it,-1,-1)
@@ -143,6 +144,7 @@ class PlayerActivity : Activity() {
     override fun onStart() {
         super.onStart()
         instance = this
+        dismissed = false
         isVisible = true
         StateHub.addListener(listener)
         render(StateHub.state)
@@ -226,8 +228,8 @@ class PlayerActivity : Activity() {
             play.invalidate()
         }
         val key = query?.key.orEmpty()
-        if(key != songKey || (pendingDuration && s.durationMs > 0)) {
-            pendingDuration = false
+        if(key != songKey || (lookupDuration >= 0 && s.durationMs > 0 && abs(lookupDuration - s.durationMs) > 1500)) {
+            lookupDuration = -1L
             retryLookup?.let { main.removeCallbacks(it) }
             if (songKey != null && key != songKey) retried = null
             songKey = key
@@ -248,7 +250,7 @@ class PlayerActivity : Activity() {
                             main.postDelayed(this, 220)
                             return
                         }
-                        pendingDuration = duration <= 0
+                        lookupDuration = duration
                         LyricsRepository.fetch(query) { result ->
                             if(token == generation && isVisible && instance === this@PlayerActivity) {
                                 main.removeCallbacks(timeout)
@@ -270,7 +272,7 @@ class PlayerActivity : Activity() {
                                     empty.visibility = View.GONE
                                     lyrics.visibility = View.VISIBLE
                                     lyrics.setSong(result)
-                                    lyrics.setPosition(StateHub.state.positionNowMs())
+                                    updateTime(StateHub.state)
                                 }
                             }
                         }
@@ -299,7 +301,10 @@ class PlayerActivity : Activity() {
     private fun updateTime(s: PlayerUiState) {
         val t = s.positionNowMs()
         timeline.update(t,s.durationMs)
-        if (lyrics.visibility == View.VISIBLE) lyrics.setPosition(t)
+        if (lyrics.visibility == View.VISIBLE) {
+            val live = if (matched && s.source == "AirPlay") LiveLines.latest(songKey.orEmpty()) else null
+            lyrics.setPosition(t, live)
+        }
     }
 
     private fun showArtwork(bytes: ByteArray?) {
@@ -327,6 +332,7 @@ class PlayerActivity : Activity() {
         }
     }
     companion object {
+        @Volatile var dismissed = false
         @Volatile var isVisible = false
             private set
         @Volatile private var instance: PlayerActivity? = null

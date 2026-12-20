@@ -80,4 +80,5 @@ internal object LiveLines {
         revision++
     }
     fun current(key: String): Lyrics? = if (key != song || lines.isEmpty()) null else Lyrics(lines.toList(),true)
+    fun latest(key: String): LyricLine? = if (key == song) lines.lastOrNull() else null
 }

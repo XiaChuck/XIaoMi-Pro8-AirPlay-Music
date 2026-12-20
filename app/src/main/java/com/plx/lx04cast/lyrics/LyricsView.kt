@@ -20,6 +20,10 @@ class LyricsView(context: Context) : View(context) {
         color = Color.WHITE
     }
     private var words = emptyList<LyricLine>()
+    private var times = LongArray(0)
+    private var labels = emptyList<String>()
+    private var liveLine: LyricLine? = null
+    private var liveIndex = -1
     private var layouts = emptyList<StaticLayout>()
     private var mid = intArrayOf()
     private var current = -1
@@ -58,6 +62,10 @@ class LyricsView(context: Context) : View(context) {
         val keepScroll = adding && manual
         val before = yNow
         words = song?.lines.orEmpty().take(1500)
+        times = LongArray(words.size) { words[it].timeMs }
+        labels = words.map { it.text }
+        liveLine = null
+        liveIndex = -1
         timed = song?.synced == true && words.isNotEmpty()
         if(!adding) sessionMs = 0
         measureLines()
@@ -102,7 +110,7 @@ class LyricsView(context: Context) : View(context) {
         invalidate()
     }
 
-    fun setPosition(ms: Long) {
+    fun setPosition(ms: Long, live: LyricLine? = null) {
         sessionMs = ms
         if (!timed || mid.isEmpty()) return
         var lo = 0
@@ -111,7 +119,12 @@ class LyricsView(context: Context) : View(context) {
             val m = (lo + hi) ushr 1
             if (words[m].timeMs <= ms) lo = m + 1 else hi = m
         }
-        val index = max(0, lo - 1)
+        if (live !== liveLine) {
+            liveLine = live
+            liveIndex = if (live == null) -1 else TrackMatch.liveIndex(live.text, live.timeMs, times, labels)
+        }
+        val index = if (live != null && liveIndex >= 0 && ms - live.timeMs in -800L..7000L)
+            liveIndex else max(0, lo - 1)
         if (index == current) return
         val jump = current == -1 || abs(index - current) > 3
         current = index

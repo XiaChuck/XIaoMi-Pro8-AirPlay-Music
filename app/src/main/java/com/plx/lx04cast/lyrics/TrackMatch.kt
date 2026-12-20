@@ -23,9 +23,26 @@ object TrackMatch {
         if (wanted.isNotEmpty() && matches == 0 && key(artist) != key(resultArtist)) return -1
         val sameAlbum = album.isNotBlank() && key(album) == key(resultAlbum)
         val delta = if(seconds > 0 && resultSeconds > 0) abs(seconds - resultSeconds) else null
-        if (delta != null && delta > maxOf(28.0, seconds * 0.22)) return -1
+        // An edit and an album track can share both title and singer but not a timeline.
+        if (delta != null && delta > 4.0) return -1
         if (wanted.isEmpty() && !sameAlbum && (delta == null || delta > 3)) return -1
         return (if (exact) 26 else 8) + matches * 9 + (if (sameAlbum) 25 else 0) +
             (if (delta == null) 0 else (22 - delta.toInt().coerceAtMost(22)))
+    }
+
+    /** Match a moving QQ Music line to the closest occurrence, including repeated choruses. */
+    fun liveIndex(text: String, at: Long, times: LongArray, labels: List<String>): Int {
+        val words = key(text)
+        if (words.length < 2) return -1
+        var best = -1
+        var distance = 8001L
+        for (i in times.indices) {
+            val d = abs(times[i] - at)
+            if (d < distance && words == key(labels[i])) {
+                distance = d
+                best = i
+            }
+        }
+        return best
     }
 }

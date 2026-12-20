@@ -31,7 +31,8 @@ data class LyricsQuery(
     val fallbackTitle: String? = null,
     val fallbackArtist: String? = null,
     /** NetEase Cloud Music's song id, when the DLNA sender supplied one. */
-    val neteaseId: String? = null
+    val neteaseId: String? = null,
+    val durationMs: Long = 0L
 )
 
 private data class ParsedSong(val title: String, val artist: String)
@@ -100,7 +101,7 @@ object LyricsRepository {
 
     fun fetch(initial: LyricsQuery, callback: (Lyrics?) -> Unit) {
         val duration = StateHub.state.durationMs
-        val query = initial.copy(key = initial.key + "|ms:" + (duration / 1000))
+        val query = initial.copy(key = "v2|" + initial.key + "|ms:" + (duration / 1000), durationMs = duration)
         latestKey.set(query.key)
         val cached = synchronized(cacheLock) { cache[query.key] }
         if (cached != null) {
@@ -171,19 +172,19 @@ object LyricsRepository {
             if (query.key != latestKey.get()) return null
         }
         fun tryLookup(title: String, artist: String): Lyrics? {
-            searchLrclib(title, artist, query.album)?.let {
+            searchLrclib(title, artist, query.album, query.durationMs)?.let {
                 Log.i(TAG, "lrclib lyrics: ${it.lines.size} lines, synced=${it.synced}")
                 return it
             }
             if (latestKey.get() != query.key) return null
             // AirPlay often reports a different album edition. Try the title/artist pair too.
             if (query.album.isNotBlank() && artist.isNotBlank()) {
-                searchLrclib(title, artist, "")?.let { return it }
+                searchLrclib(title, artist, "", query.durationMs)?.let { return it }
                 if (latestKey.get() != query.key) return null
             }
             val normalized = normalizeTitle(title)
             if (normalized.isNotEmpty() && normalized != title) {
-                searchLrclib(normalized, artist, "")?.let {
+                searchLrclib(normalized, artist, "", query.durationMs)?.let {
                     Log.i(TAG, "lrclib lyrics (normalized '$normalized'): ${it.lines.size} lines")
                     return it
                 }
@@ -191,7 +192,7 @@ object LyricsRepository {
             if (latestKey.get() != query.key) return null
             val lead = TrackMatch.artists(artist).firstOrNull()
             if (lead != null && lead != artist) {
-                searchLrclib(title, lead, "")?.let { return it }
+                searchLrclib(title, lead, "", query.durationMs)?.let { return it }
                 if (latestKey.get() != query.key) return null
             }
             return plainFromLyricsOvh(title, artist)?.also {
@@ -215,8 +216,18 @@ object LyricsRepository {
 
     private fun domestic(query: LyricsQuery): Lyrics? {
         if (query.artist.isBlank() || query.title.isBlank()) return null
-        val key = encode(query.title + " " + query.artist)
-        val duration = StateHub.state.durationMs.coerceAtLeast(0)
+        val plain = normalizeTitle(query.title)
+        val keywords = listOf(query.title + " " + query.artist, query.artist + " - " + plain)
+        for (keyword in keywords.distinct()) {
+            if (latestKey.get() != query.key) return null
+            domesticLookup(query, keyword)?.let { return it }
+        }
+        return null
+    }
+
+    private fun domesticLookup(query: LyricsQuery, keyword: String): Lyrics? {
+        val key = encode(keyword)
+        val duration = query.durationMs.coerceAtLeast(0)
         return runCatching {
             val endpoint = "https://lyrics.kugou.com"
             val url = "$endpoint/search?ver=1&man=yes&client=pc&keyword=$key&duration=$duration&hash="
@@ -245,7 +256,7 @@ object LyricsRepository {
         }.getOrNull()
     }
 
-    private fun searchLrclib(title: String, artist: String, album: String): Lyrics? {
+    private fun searchLrclib(title: String, artist: String, album: String, durationMs: Long): Lyrics? {
         val query = buildString {
             append(LRCLIB_SEARCH)
             append("?track_name=").append(encode(title))
@@ -260,7 +271,7 @@ object LyricsRepository {
             return null
         }
         var plain: String? = null
-        val seconds = StateHub.state.durationMs / 1000.0
+        val seconds = durationMs / 1000.0
         val candidates = (0 until array.length()).mapNotNull { i ->
             val item = array.optJSONObject(i) ?: return@mapNotNull null
             if (item.optBoolean("instrumental", false)) return@mapNotNull null

@@ -17,6 +17,7 @@ import android.os.Looper
 import android.os.PowerManager
 import android.widget.Toast
 import com.plx.lx04cast.dlna.DlnaReceiver
+import com.plx.lx04cast.lyrics.LyricsRepository
 import com.plx.lx04cast.util.Log
 import java.net.DatagramPacket
 import java.net.DatagramSocket
@@ -62,12 +63,13 @@ class CastService : Service() {
         coordinator.dlnaSkip = dlnaReceiver::skip
         dlna.advanceAtEnd = dlnaReceiver::completed
         commands = MicoCommands(this, coordinator)
-        coordinator.onCastStarted = { maybeOpenPlayer() }
+        coordinator.onCastStarted = { resetPresentation(); maybeOpenPlayer() }
         coordinator.onCastDisconnected = { commands.stop(); PlayerActivity.closeIfOpen() }
         coordinator.onChanged = { state ->
             if (!stopping) {
                 if (state.playing && state.source.isNotEmpty()) commands.start()
                 else if (state.source.isEmpty() || state.status == "已停止") commands.stop()
+                followPlayback(state)
                 updateNotification(state)
             }
         }
@@ -173,13 +175,36 @@ class CastService : Service() {
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     }
 
+    private var previousState: PlayerUiState? = null
+    private var song: String? = null
+
+    private fun resetPresentation() {
+        previousState = null
+        song = null
+        PlayerActivity.dismissed = false
+    }
+
+    private fun followPlayback(state: PlayerUiState) {
+        val before = previousState
+        previousState = state
+        if (state.source.isEmpty()) return
+        // QQ Music can put a changing lyric line in the metadata.
+        val key = if (before?.trackKey == state.trackKey) song else
+            LyricsRepository.queryFor(state.title, state.artist, state.album, state.neteaseId)?.key
+        val changed = song != null && key != null && key != song
+        if (key != null) song = key
+        if (!state.playing || before == null) return
+        val resumed = !before.playing
+        if (!PlayerActivity.dismissed && (resumed || changed)) maybeOpenPlayer()
+    }
+
     private fun maybeOpenPlayer() {
         if (PlayerActivity.isVisible) return
         val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
         if (!powerManager.isInteractive) return
         val intent = Intent(this, PlayerActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        runCatching { startActivity(intent) }
+        runCatching { startActivity(intent) }.onFailure { Log.e(TAG, "Cannot open player", it) }
     }
 
     private fun updateNotification(state: PlayerUiState) {
