@@ -4,6 +4,12 @@
 
 这是一个独立的 Android 项目，基于 [LX04Cast](https://github.com/zoujiayu/LX04Cast/tree/fd762bd13c145d6ac5221352b4ed6c6a6e7c94f3) 适配，不是小米或苹果的官方应用，也不替换音箱桌面。
 
+## 界面预览
+
+![PRO 8 音乐：左侧是封面和播放控制，右侧是滚动歌词](docs/pro8-player.png)
+
+演示画面：《潮汐来信》，1280 × 800 横屏。
+
 ## 能做什么
 
 - **AirPlay 音频**：在同一局域网，从 iPhone 的音频输出列表选择音箱。不要从「屏幕镜像」入口投送。
