@@ -1,4 +1,4 @@
-# PRO 8 音乐
+# 小爱触屏音响AIrPlay服务
 
 把小米小爱触屏音箱 Pro 8（X08A）变成一块能看歌词的音乐屏。手机还用自己熟悉的播放器，声音投到音箱，屏幕上留给封面、歌词和几个够大的按钮。
 
@@ -6,15 +6,15 @@
 
 ## 下载安装
 
-[下载 pro8.10 APK](https://github.com/XiaChuck/XIaoMi-Pro8-AirPlay-Music/releases/download/v0.1.10-pro8.10/PRO8-Music-0.1.10-pro8.10.apk) · [版本说明和 SHA-256 校验文件](https://github.com/XiaChuck/XIaoMi-Pro8-AirPlay-Music/releases/tag/v0.1.10-pro8.10)
+[下载 pro8.11 APK](https://github.com/XiaChuck/XIaoMi-Pro8-AirPlay-Music/releases/download/v0.1.10-pro8.11/PRO8-Music-0.1.10-pro8.11.apk) · [版本说明和 SHA-256 校验文件](https://github.com/XiaChuck/XIaoMi-Pro8-AirPlay-Music/releases/tag/v0.1.10-pro8.11)
 
 用 ADB 连接音箱后，在下载目录运行以下命令。覆盖安装要求新旧版本签名相同，安装时会中断投送。
 
 ```sh
-adb install -r PRO8-Music-0.1.10-pro8.10.apk
+adb install -r PRO8-Music-0.1.10-pro8.11.apk
 ```
 
-打开「PRO 8 音乐」，让手机和音箱接入同一局域网。在 iPhone 控制中心打开音频输出列表，选择「小爱触屏音箱PRO 8」。普通投送无需读取系统日志。首次使用语音控制前，请阅读下方的权限说明。
+打开「小爱触屏音响AIrPlay服务」，让手机和音箱接入同一局域网。在 iPhone 控制中心打开音频输出列表，选择「小爱触屏音箱PRO 8」。普通投送无需读取系统日志。首次使用语音控制前，请阅读下方的权限说明。
 
 ## 界面预览
 
@@ -32,7 +32,11 @@ adb install -r PRO8-Music-0.1.10-pro8.10.apk
 
 ## 在 X08A 上启用语音播放控制（可选）
 
-版本 `0.1.10-pro8.9` 起支持。普通安装默认不开启。需要音箱允许 ADB 调试，且手机端提供切歌控制。先验证屏幕上的切歌按钮可用。
+从 pro8.11 起，轻点播放器右上角「⋯」，在「接收设置」里切换 **小爱语音控制**。关闭后停止查询语音指令并注销小米语音回调，触屏和系统媒体键仍可用。开关状态会保留，关闭开关不会撤销系统权限。
+
+![接收设置中的小爱语音控制开关](docs/pro8-settings.png)
+
+已授予日志权限的用户升级后默认开启。未授权时默认关闭。初次使用请先确认屏幕上的切歌按钮可用，再按下面的步骤授权并检查开关。
 
 Android 的 [READ_LOGS 权限](https://developer.android.com/reference/android/Manifest.permission#READ_LOGS) 可以读取系统日志，范围比切歌所需的事件更广。只向信任的安装包授权。用已连接该音箱的 ADB 执行一次以下命令，随后重新打开播放器。
 
@@ -42,7 +46,7 @@ adb shell pm grant com.plx.lx04cast.pro8 android.permission.READ_LOGS
 
 投送期间，小爱临时占用音频并归还后，播放器只查询本次占用末尾最多 10 秒的小米桌面控制事件。只有同一线程依次出现播放控制、具体操作和原厂播放器目标，才补发一次请求。应用不保存或上传读取到的日志，无需电脑或 NAS 常驻。系统升级后如果事件格式改变，这个功能可能失效。
 
-如需关闭，执行以下命令并重新打开播放器。撤销权限可能中断当前播放。
+如需彻底撤销日志权限，执行以下命令并重新打开播放器。撤销权限可能中断当前播放。
 
 ```sh
 adb shell pm revoke com.plx.lx04cast.pro8 android.permission.READ_LOGS
@@ -62,7 +66,7 @@ adb shell pm revoke com.plx.lx04cast.pro8 android.permission.READ_LOGS
 2. 从 [CastBay v1.9.0 官方发布](https://github.com/weenas/castbay/releases/tag/v1.9.0) 下载 `CastBay-1.9.0.apk`。源码目录不包含上游预编译库，发布的 APK 已内置运行库。
 3. 在 Windows PowerShell 运行 `.\tools\Prepare-Native.ps1 -Apk C:\path\CastBay-1.9.0.apk`。脚本核对官方 SHA-256，并且只准备 APK 中的两个 ARMv7 运行库，不安装上游 APK。
 4. 运行 `.\gradlew.bat assembleDebug`（macOS/Linux 可用 Gradle wrapper；按同样目录结构准备依赖），然后用已授权的 ADB 安装 `app\build\outputs\apk\debug\app-debug.apk`。不同证书签名的 APK 不能互相覆盖。
-5. 手机和音箱接入同一局域网。在音箱打开「PRO 8 音乐」。如果同一台设备还有其他 AirPlay 接收器，先停掉不使用的那个，避免重名或端口冲突。
+5. 手机和音箱接入同一局域网。在音箱打开「小爱触屏音响AIrPlay服务」。如果同一台设备还有其他 AirPlay 接收器，先停掉不使用的那个，避免重名或端口冲突。
 
 不需要刷固件。本项目无需登录 Apple Music 或小米账号来接收投送。查找歌词时会向外部歌词服务发送曲目信息。从 pro8.10 开始，按歌名和歌手搜索同步歌词时，如果两端都提供了时长，超过 4 秒的差异会被拒绝。QQ 音乐通过 AirPlay 发送实时歌词时，播放器会优先在时间附近匹配当前句。第三方来源、授权和网络行为见 [NOTICE.md](NOTICE.md)。本仓库应用代码沿用 GPL-3.0-or-later。
 

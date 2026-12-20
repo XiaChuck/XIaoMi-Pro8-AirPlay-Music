@@ -3,12 +3,14 @@ package com.plx.lx04cast
 import android.content.Context
 import android.content.SharedPreferences
 
-/** The three switches on the settings screen. All default to on. */
+/** Persistent receiver settings. */
 object AppSettings {
     private const val FILE = "lx04cast"
     private const val KEY_AIRPLAY = "airplay_enabled"
     private const val KEY_DLNA = "dlna_enabled"
     private const val KEY_BOOT = "boot_autostart"
+    private const val KEY_VOICE = "voice_control"
+    private var voiceDefault = false
     private const val KEY_NAME = "device_name"
 
     const val DEFAULT_NAME = "小爱触屏音箱PRO 8"
@@ -17,6 +19,8 @@ object AppSettings {
 
     fun init(context: Context) {
         if (!::prefs.isInitialized) {
+            voiceDefault = context.checkSelfPermission("android.permission.READ_LOGS") ==
+                android.content.pm.PackageManager.PERMISSION_GRANTED
             prefs = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
         }
     }
@@ -32,6 +36,10 @@ object AppSettings {
     var bootAutostart: Boolean
         get() = prefs.getBoolean(KEY_BOOT, true)
         set(value) = prefs.edit().putBoolean(KEY_BOOT, value).apply()
+
+    var voiceEnabled: Boolean
+        get() = prefs.getBoolean(KEY_VOICE, voiceDefault)
+        set(value) = prefs.edit().putBoolean(KEY_VOICE, value).apply()
 
     /** Name shown in AirPlay and DLNA device lists; editable on the settings screen. */
     var deviceName: String

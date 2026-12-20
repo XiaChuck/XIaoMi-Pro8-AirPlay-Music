@@ -11,7 +11,7 @@ $api="$t\android.jar"
 $stdlib="$t\kotlin-stdlib-2.0.21.jar"
 $base='com.plx.lx04cast'
 $id="$base.pro8"
-$name='PRO8-Music-0.1.10-pro8.10'
+$name='PRO8-Music-0.1.10-pro8.11'
 if ($Preview) { $id+='.preview'; $name+='-preview' }
 $out="$PSScriptRoot\build\$name"
 $b="$out\$([Guid]::NewGuid().ToString('N').Substring(0,8))"
@@ -22,7 +22,7 @@ if ($Preview) { $mf=$mf.Replace('android:name=".BootReceiver"','android:name=".B
 $mf | Set-Content "$b\AndroidManifest.xml" -Encoding utf8
 & "$bt\aapt2.exe" compile --dir "$main\res" -o "$b\res.zip"
 Confirm-Build
-& "$bt\aapt2.exe" link -o "$b\base.apk" -I $api --java "$b\gen" --manifest "$b\AndroidManifest.xml" --min-sdk-version 26 --target-sdk-version 35 --version-code 21 --version-name '0.1.10-pro8.10' --rename-manifest-package $id "$b\res.zip"
+& "$bt\aapt2.exe" link -o "$b\base.apk" -I $api --java "$b\gen" --manifest "$b\AndroidManifest.xml" --min-sdk-version 26 --target-sdk-version 35 --version-code 22 --version-name '0.1.10-pro8.11' --rename-manifest-package $id "$b\res.zip"
 Confirm-Build
 javac --release 17 -d "$b\java" "$b\gen\com\plx\lx04cast\R.java"
 Confirm-Build

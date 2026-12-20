@@ -105,8 +105,13 @@ class PlaybackCoordinator(private val context: Context) {
     private var interruptedAt = -30000L
     private val voiceTransport = XiaoAiTransport(context, main)
 
+    fun cancelVoiceControl() {
+        voiceTransport.cancel()
+        resumeAfterVoiceFocus = false
+    }
+
     private fun handleVoice(command: String): Boolean {
-        if (senderGone || !hasFocus) return false
+        if (!AppSettings.voiceEnabled || senderGone || !hasFocus) return false
         val interrupted = source == SOURCE_DLNA &&
             SystemClock.elapsedRealtime() - interruptedAt in 0L..12000L
         return when (command) {
@@ -138,7 +143,7 @@ class PlaybackCoordinator(private val context: Context) {
             }
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT,
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> main.post {
-                if (!voiceFocus && hasFocus && !senderGone &&
+                if (AppSettings.voiceEnabled && !voiceFocus && hasFocus && !senderGone &&
                     (playing || (source == SOURCE_AIRPLAY && userPaused))) voiceTransport.begin()
                 voiceFocus = true
                 if (source == SOURCE_AIRPLAY) {
@@ -150,7 +155,7 @@ class PlaybackCoordinator(private val context: Context) {
                     resumeAfterVoiceFocus = false
                     commandPause()
                     interruptedAt = SystemClock.elapsedRealtime()
-                } else if (source.isNotEmpty()) {
+                } else if (AppSettings.voiceEnabled && source.isNotEmpty()) {
                     resumeAfterVoiceFocus = true
                 }
             }
@@ -159,7 +164,7 @@ class PlaybackCoordinator(private val context: Context) {
                 airPlayFocusMute?.invoke(false)
                 voiceTransport.finish(::handleVoice)
                 if (source == SOURCE_AIRPLAY) Log.i(TAG, "AirPlay local audio focus restored; sender unchanged")
-                val resume = resumeAfterVoiceFocus
+                val resume = AppSettings.voiceEnabled && resumeAfterVoiceFocus
                 resumeAfterVoiceFocus = false
                 if (resume && !playing && source.isNotEmpty()) {
                     Log.i(TAG, "Audio focus returned while paused; resuming for XiaoAi")

@@ -67,8 +67,7 @@ class CastService : Service() {
         coordinator.onCastDisconnected = { commands.stop(); PlayerActivity.closeIfOpen() }
         coordinator.onChanged = { state ->
             if (!stopping) {
-                if (state.playing && state.source.isNotEmpty()) commands.start()
-                else if (state.source.isEmpty() || state.status == "已停止") commands.stop()
+                syncVoice(state)
                 followPlayback(state)
                 updateNotification(state)
             }
@@ -76,7 +75,15 @@ class CastService : Service() {
         worker.execute { applySettingsInternal() }
     }
 
+    private fun syncVoice(state: PlayerUiState) {
+        if (!AppSettings.voiceEnabled || state.source.isEmpty() || state.status == "已停止") {
+            commands.stop()
+            coordinator.cancelVoiceControl()
+        } else if (state.playing) commands.start()
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_APPLY_SETTINGS) syncVoice(StateHub.state)
         when (intent?.action) {
             ACTION_TOGGLE -> coordinator.togglePlayPause()
             ACTION_PLAY -> coordinator.play()

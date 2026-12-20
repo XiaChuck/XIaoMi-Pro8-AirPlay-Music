@@ -102,6 +102,14 @@ class ReceiverMenu(private val host: PlayerActivity, private val changed: () -> 
             AppSettings.dlnaEnabled=it
             CastService.applySettings(host)
         }
+        toggle("小爱语音控制", AppSettings.voiceEnabled) {
+            AppSettings.voiceEnabled = it
+            if (AppSettings.airPlayEnabled || AppSettings.dlnaEnabled) CastService.applySettings(host)
+            if (it && host.checkSelfPermission("android.permission.READ_LOGS") !=
+                android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                Toast.makeText(host, "语音转发还需通过 ADB 授予读取日志权限，详见项目说明", Toast.LENGTH_LONG).show()
+            }
+        }
         toggle("开机自启", AppSettings.bootAutostart) { AppSettings.bootAutostart=it }
     }
 }

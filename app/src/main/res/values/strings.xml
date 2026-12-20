@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">PRO 8 音乐</string>
+    <string name="app_name">小爱触屏音响AIrPlay服务</string>
     <string name="settings_label">设置</string>
     <string name="settings_name_label">设备名称</string>
     <string name="airplay_receive">AirPlay 音频接收</string>

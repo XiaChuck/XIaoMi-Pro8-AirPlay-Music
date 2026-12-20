@@ -29,7 +29,7 @@ internal class MicoCommands(private val context: Context, private val player: Pl
             val command = input.readString().orEmpty()
             input.readString() // Optional SDK argument, not used for media transport.
             main.post {
-                if (!bound || StateHub.state.source.isEmpty()) return@post
+                if (!bound || !AppSettings.voiceEnabled || StateHub.state.source.isEmpty()) return@post
                 when (command) {
                     "next", "previous" -> {
                         val now = android.os.SystemClock.elapsedRealtime()
