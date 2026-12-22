@@ -74,6 +74,7 @@ class PlaybackCoordinator(private val context: Context) {
 
     @Volatile
     private var lastPcmAt = 0L
+    private var lastAirPlaySignal = 0L
 
     /** Pause requested here, even if the sender has no reachable DACP endpoint. */
     @Volatile
@@ -91,6 +92,56 @@ class PlaybackCoordinator(private val context: Context) {
     private var positionAtMs = SystemClock.elapsedRealtime()
     private var metadataDirty = true
     private var hasFocus = false
+    private val home = StockCard(context, this)
+    private var focusGeneration = 0
+    internal fun refreshHome() {
+        if (!senderGone) home.update(StateHub.state)
+    }
+    internal fun homeCommand(action: String): Boolean {
+        if (senderGone || source != SOURCE_AIRPLAY || status == "已停止") return false
+        return when (action) {
+            "cover" -> AppSettings.stockCard && AppSettings.airPlayEnabled &&
+                SystemClock.elapsedRealtime() - maxOf(lastPcmAt, lastAirPlaySignal) <= 7500 &&
+                PlayerActivity.openFromCard(context)
+            "next", "previous" -> {
+                val direction = if (action == "next") DacpClient.Command.NEXT else DacpClient.Command.PREVIOUS
+                // A voice command can arrive by SDK before the same queue change is observed.
+                if (lastSkip == direction && SystemClock.elapsedRealtime() - lastSkipAt < 950L) true
+                else skip(direction)
+            }
+            "pause" -> if (playing && !voiceFocus) { commandPause(); true } else false
+            "play" -> if (!playing && !voiceFocus) { commandPlay(); true } else false
+            else -> false
+        }
+    }
+
+    private fun lostFocus() {
+        hasFocus = false
+        voiceTransport.cancel()
+        voiceFocus = false
+        interruptedAt = -30000L
+        resumeAfterVoiceFocus = false
+        if (playing) commandPause()
+        airPlayFocusMute?.invoke(false)
+    }
+
+    private fun verifyFocus() {
+        val generation = ++focusGeneration
+        val fallback = Runnable { if (generation == focusGeneration) { focusGeneration++; lostFocus() } }
+        if (source != SOURCE_AIRPLAY || !home.checkFocus { ours ->
+            if (generation != focusGeneration) return@checkFocus
+            main.removeCallbacks(fallback)
+            if (!ours || senderGone || source != SOURCE_AIRPLAY) {
+                lostFocus()
+            } else {
+                // Request ducking only for our own silent queue. Keep XiaoAi interrupts.
+                val result = audioManager.requestAudioFocus(focusListener, AudioManager.STREAM_MUSIC,
+                    AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+                hasFocus = result == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+                if (!hasFocus) lostFocus()
+            }
+        }) lostFocus() else main.postDelayed(fallback, 1200)
+    }
     private var tickerRunning = false
 
     /**
@@ -133,16 +184,10 @@ class PlaybackCoordinator(private val context: Context) {
     private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
         Log.i(TAG, "Audio focus change=$change playing=$playing source=$source")
         when (change) {
-            AudioManager.AUDIOFOCUS_LOSS -> main.post {
-                voiceTransport.cancel()
-                voiceFocus = false
-                interruptedAt = -30000L
-                resumeAfterVoiceFocus = false
-                if (playing) commandPause()
-                airPlayFocusMute?.invoke(false)
-            }
+            AudioManager.AUDIOFOCUS_LOSS -> main.post { verifyFocus() }
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT,
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> main.post {
+                focusGeneration++
                 if (AppSettings.voiceEnabled && !voiceFocus && hasFocus && !senderGone &&
                     (playing || (source == SOURCE_AIRPLAY && userPaused))) voiceTransport.begin()
                 voiceFocus = true
@@ -160,6 +205,7 @@ class PlaybackCoordinator(private val context: Context) {
                 }
             }
             AudioManager.AUDIOFOCUS_GAIN -> main.post {
+                focusGeneration++
                 voiceFocus = false
                 airPlayFocusMute?.invoke(false)
                 voiceTransport.finish(::handleVoice)
@@ -177,14 +223,22 @@ class PlaybackCoordinator(private val context: Context) {
     /** Close the now-playing UI after a sender has been gone for this long. */
     private var senderGone = false
     private val disconnectClose = Runnable {
+        if (source == SOURCE_AIRPLAY && playing &&
+            SystemClock.elapsedRealtime() - lastPcmAt < STALL_MS) {
+            noteAirPlayActivity()
+            return@Runnable
+        }
         voiceTransport.cancel()
         senderGone = true
+        home.detach()
+        if (source == SOURCE_AIRPLAY) abandonFocus()
         Log.i(TAG, "Sender disconnected; closing the player UI")
         onCastDisconnected?.invoke()
     }
 
     private fun noteAirPlayActivity() {
         if (source != SOURCE_AIRPLAY) return
+        lastAirPlaySignal = SystemClock.elapsedRealtime()
         senderGone = false
         main.removeCallbacks(disconnectClose)
         main.postDelayed(disconnectClose, DISCONNECT_CLOSE_MS)
@@ -625,6 +679,7 @@ class PlaybackCoordinator(private val context: Context) {
     }
 
     fun release() {
+        home.detach()
         voiceTransport.cancel()
         stopTicker()
         cancelDisconnectClose()
@@ -656,6 +711,7 @@ class PlaybackCoordinator(private val context: Context) {
             canNext = queueCapabilities() and 2 != 0
         )
         StateHub.publish(next)
+        if (!senderGone) home.update(next)
         updateSession()
         onChanged?.invoke(next)
     }
@@ -777,6 +833,7 @@ class PlaybackCoordinator(private val context: Context) {
     }
 
     private fun abandonFocus() {
+        focusGeneration++
         if (!hasFocus) return
         audioManager.abandonAudioFocus(focusListener)
         voiceFocus = false

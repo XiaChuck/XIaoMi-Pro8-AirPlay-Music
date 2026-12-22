@@ -1,6 +1,8 @@
 package com.plx.lx04cast
 
 import android.app.Activity
+import android.content.Context
+import android.content.Intent
 import android.graphics.*
 import android.os.*
 import android.text.TextUtils
@@ -60,7 +62,21 @@ class PlayerActivity : Activity() {
     private fun closePanel() {
         if(menu?.visibility == View.VISIBLE) menu?.visibility = View.GONE else dismissPlayer()
     }
-    private fun dismissPlayer() { dismissed = true; finish() }
+    private fun dismissPlayer() { dismissed = true; closePlayer() }
+    private fun closePlayer() {
+        // The stock detail activity sits directly below us when opened from the tile.
+        if (intent.action == FROM_CARD && hasWindowFocus()) {
+            runCatching {
+                startActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION))
+            }
+        }
+        finish()
+    }
+    override fun onNewIntent(next: Intent) {
+        super.onNewIntent(next)
+        setIntent(next)
+    }
     @Deprecated("Android 9 system back key")
     override fun onBackPressed() { closePanel() }
     private val back = EdgeReturn { closePanel() }
@@ -332,12 +348,22 @@ class PlayerActivity : Activity() {
         }
     }
     companion object {
+        private const val FROM_CARD = "com.plx.lx04cast.OPEN_FROM_HOME_CARD"
+        internal fun openFromCard(context: Context): Boolean {
+            if (isVisible || !context.getSystemService(PowerManager::class.java).isInteractive) return false
+            return runCatching {
+                context.startActivity(Intent(context, PlayerActivity::class.java).setAction(FROM_CARD)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                        Intent.FLAG_ACTIVITY_NO_ANIMATION))
+                true
+            }.getOrDefault(false)
+        }
         @Volatile var dismissed = false
         @Volatile var isVisible = false
             private set
         @Volatile private var instance: PlayerActivity? = null
         fun closeIfOpen() {
-            instance?.takeIf { !it.isFinishing && !it.isDestroyed }?.finish()
+            instance?.takeIf { !it.isFinishing && !it.isDestroyed }?.closePlayer()
         }
     }
 }

@@ -129,7 +129,10 @@ class CastService : Service() {
             dlnaReceiver.stop()
             dlnaRunning = false
         }
-        main.post { updateNotification(StateHub.state) }
+        main.post {
+            if (!stopping) coordinator.refreshHome()
+            updateNotification(StateHub.state)
+        }
     }
 
     private fun stopEngines() {

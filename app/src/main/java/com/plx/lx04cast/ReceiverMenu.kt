@@ -110,6 +110,12 @@ class ReceiverMenu(private val host: PlayerActivity, private val changed: () -> 
                 Toast.makeText(host, "语音转发还需通过 ADB 授予读取日志权限，详见项目说明", Toast.LENGTH_LONG).show()
             }
         }
+        if (android.os.Build.MODEL == "X08A") {
+            toggle("原厂首页音乐卡片（实验）", AppSettings.stockCard) {
+                AppSettings.stockCard = it
+                if (AppSettings.airPlayEnabled) CastService.applySettings(host)
+            }
+        }
         toggle("开机自启", AppSettings.bootAutostart) { AppSettings.bootAutostart=it }
     }
 }

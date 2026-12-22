@@ -41,6 +41,10 @@ object AppSettings {
         get() = prefs.getBoolean(KEY_VOICE, voiceDefault)
         set(value) = prefs.edit().putBoolean(KEY_VOICE, value).apply()
 
+    var stockCard: Boolean
+        get() = prefs.getBoolean("stock_music_card", android.os.Build.MODEL == "X08A")
+        set(value) = prefs.edit().putBoolean("stock_music_card", value).apply()
+
     /** Name shown in AirPlay and DLNA device lists; editable on the settings screen. */
     var deviceName: String
         get() = prefs.getString(KEY_NAME, DEFAULT_NAME)
