@@ -1,17 +1,19 @@
 # 小爱触屏音响AIrPlay服务
 
+<img src="app/src/main/res/drawable-xxxhdpi/ic_pro8.png" width="112" alt="PRO8 蓝色玻璃音箱图标">
+
 把小米小爱触屏音箱 Pro 8（X08A）变成一块能看歌词的音乐屏。手机还用自己熟悉的播放器，声音投到音箱，屏幕上留给封面、歌词和几个够大的按钮。
 
 这是一个独立的 Android 项目，基于 [LX04Cast](https://github.com/zoujiayu/LX04Cast/tree/fd762bd13c145d6ac5221352b4ed6c6a6e7c94f3) 适配，不是小米或苹果的官方应用，也不替换音箱桌面。
 
 ## 下载安装
 
-[下载 pro8.15 APK](https://github.com/XiaChuck/XIaoMi-Pro8-AirPlay-Music/releases/download/v0.1.10-pro8.15/PRO8-Music-0.1.10-pro8.15.apk) · [版本说明和 SHA-256 校验文件](https://github.com/XiaChuck/XIaoMi-Pro8-AirPlay-Music/releases/tag/v0.1.10-pro8.15)
+[下载 pro8.16 APK](https://github.com/XiaChuck/XIaoMi-Pro8-AirPlay-Music/releases/download/v0.1.10-pro8.16/PRO8-Music-0.1.10-pro8.16.apk) · [版本说明和 SHA-256 校验文件](https://github.com/XiaChuck/XIaoMi-Pro8-AirPlay-Music/releases/tag/v0.1.10-pro8.16)
 
 用 ADB 连接音箱后，在下载目录运行以下命令。覆盖安装要求新旧版本签名相同，安装时会中断投送。
 
 ```sh
-adb install -r PRO8-Music-0.1.10-pro8.15.apk
+adb install -r PRO8-Music-0.1.10-pro8.16.apk
 ```
 
 打开「小爱触屏音响AIrPlay服务」，让手机和音箱接入同一局域网。在 iPhone 控制中心打开音频输出列表，选择「小爱触屏音箱PRO 8」。普通投送无需读取系统日志。首次使用语音控制前，请阅读下方的权限说明。

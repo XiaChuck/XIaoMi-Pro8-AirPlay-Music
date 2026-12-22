@@ -11,8 +11,8 @@ android {
         applicationId = "com.plx.lx04cast.pro8"
         minSdk = 26
         targetSdk = 35
-        versionCode = 26
-        versionName = "0.1.10-pro8.15"
+        versionCode = 27
+        versionName = "0.1.10-pro8.16"
         ndk {
             abiFilters += listOf("armeabi-v7a")
         }
